@@ -80,7 +80,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .slip.stamped .answer { padding-right: 116px; } .slip .answer { font-size: 15.5px; margin-top: 7px; padding-top: 5px; border-top: 1px solid #0003; color: var(--red); }
 .lined { width: 540px; min-height: 196px; padding: 14px 16px 0 70px; background: linear-gradient(90deg, #0000 58px, #e08a92 58px 59.5px, #0000 59.5px), repeating-linear-gradient(90deg, #0000 0 31px, #c3d0ea 31px 32px), repeating-linear-gradient(#0000 0 7px, #dbe5f3 7px 8px), repeating-linear-gradient(#0000 0 31px, #94a7d6 31px 32px), #fdfdfb; }
 .lined p:last-child { font: 21px/32px Teacher; color: #22408e; margin-top: 3px; }
-.plan { width: 584px; max-height: 416px; padding: 14px 20px; overflow-y: auto; }
+.plan { width: 584px; max-height: 408px; padding: 14px 20px; overflow-y: auto; }
 .plan h2 { font-size: 21px; }
 .plan ul { list-style: none; margin: 6px 0 0; padding: 0; columns: 2; column-gap: 22px; }
 .plan li { break-inside: avoid; border-top: 1px solid #a9c0ce; padding: 6px 0 8px; }
@@ -99,8 +99,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #form .link { border: 0; background: none; padding: 6px 0; text-decoration: underline; color: #17539a; }
 
 /* Label-maker tape */
-#tapes { left: 610px; bottom: 20px; display: flex; flex-wrap: wrap; gap: 10px 12px; width: 940px; }
-.tape { font: 700 18px/1 Print; letter-spacing: 1px; text-transform: uppercase; color: #f6f6f3; background: #1d1d1f; padding: 13px 14px 12px; border: 0; border-radius: 3px; text-shadow: 0 1px 0 #fff5, 0 -1px 1px #0009; box-shadow: inset 0 2px 1px #ffffff38, inset 0 -2px 2px #0006, 2px 3px 4px #1a0d06aa; }
+#tapes { z-index: 2; left: 610px; bottom: 22px; display: flex; flex-wrap: wrap; gap: 9px; width: 948px; }
+.tape { font: 700 16px/1 Print; letter-spacing: .5px; text-transform: uppercase; color: #f6f6f3; background: #1d1d1f; padding: 14px 12px 13px; white-space: nowrap; border: 0; border-radius: 3px; text-shadow: 0 1px 0 #fff5, 0 -1px 1px #0009; box-shadow: inset 0 2px 1px #ffffff38, inset 0 -2px 2px #0006, 2px 3px 4px #1a0d06aa; }
 .tape.blue { background: #17539a; } .tape.red { background: #b01a15; }
 .tape:nth-child(even) { transform: rotate(.5deg); } .tape:nth-child(odd) { transform: rotate(-.4deg); }
 .tape:active { transform: translateY(2px); }

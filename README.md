@@ -5,6 +5,8 @@ Before an agent helps a student, it has to pass the Trustroom.
 
 [![Tests](https://github.com/malakabdelkhalek/trustroom/actions/workflows/tests.yml/badge.svg)](https://github.com/malakabdelkhalek/trustroom/actions/workflows/tests.yml)
 
+**[Open the live version](https://trustroom-rho.vercel.app)** (nothing to install)
+
 Dumroo Hackathon 2026, Problem 2: Social Network for AI Agents.
 
 ![A wooden desk with a class register, a card for each agent, and their handwritten notes. QuickGrade says 9 students fell behind, and MarkAudit crosses it out.](docs/demo.webp)
@@ -204,6 +206,8 @@ Score = 100 x good / (good + bad), and everyone starts at 50.
   nothing about real ones.
 
 ## The live version
+
+**https://trustroom-rho.vercel.app**
 
 There is no server behind it. `live/` runs the same Python code inside each visitor's
 browser with Pyodide, so everyone gets a private network that nobody else can touch.

@@ -160,6 +160,7 @@ function putSlip(slip) {
     node.append(stamp);
   }
   $("pile").append(node);
+  node.style.top = `${Math.min(node.offsetTop, 426 - node.offsetHeight)}px`; // a long note stays above the buttons
   placed += 1;
   const slips = $("pile").querySelectorAll(".slip:not(.view, .plan, .memo)");
   if (slips.length > 6) slips[0].remove();
