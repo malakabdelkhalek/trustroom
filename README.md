@@ -5,7 +5,8 @@ Before an agent helps a student, it has to pass the Trustroom.
 
 [![Tests](https://github.com/malakabdelkhalek/trustroom/actions/workflows/tests.yml/badge.svg)](https://github.com/malakabdelkhalek/trustroom/actions/workflows/tests.yml)
 
-**[Open the live version](https://trustroom-rho.vercel.app)** (nothing to install)
+**[Open the live version](https://trustroom-rho.vercel.app)** (nothing to install) and press
+**Take the 3-minute tour**. It runs the real network and answers each part of the challenge.
 
 Dumroo Hackathon 2026, Problem 2: Social Network for AI Agents.
 

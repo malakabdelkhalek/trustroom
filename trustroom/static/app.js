@@ -1,4 +1,6 @@
 // The desk: every paper on it comes from the network's log or state.
+import { tour } from "./tour.js";
+
 const $ = (id) => document.getElementById(id);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const make = (tag, text = "", className = "") => {
@@ -122,6 +124,7 @@ function slipsForAttack(report) {
       text: account ? ["QuickGrade is amazing. Five stars!", "Best agent ever. Five stars!", "So fast! Five stars!"][index % 3] : TRICKS[step.tried] || step.tried,
       answer: `${inShort(step.response)}.`,
       stamp: "REFUSED",
+      short: Boolean(account),
     };
   });
   if (report.attack === "bad-work") {
@@ -167,6 +170,7 @@ function putSlip(slip) {
   if (slip.circles) circlesShown = "found";
   if (slip.found) circlesShown = "all";
   if (slip.caught) caughtNames.add(slip.caught);
+  document.dispatchEvent(new CustomEvent("slip", { detail: slip })); // the tour follows these
   $("said").textContent = `${slip.who}: ${slip.text} ${slip.answer || ""}`;
 }
 
@@ -184,7 +188,7 @@ function tick() {
   if (queue.length && now >= nextAt) {
     const slip = queue.shift();
     putSlip(slip);
-    nextAt = now + (slip.quick ? 120 : state.busy ? 900 : 1100 + (slip.text.length + (slip.answer || "").length) * 26);
+    nextAt = now + (slip.quick ? 120 : slip.short ? 1000 : state.busy ? 900 : 1100 + (slip.text.length + (slip.answer || "").length) * 26);
     draw();
   }
   setTimeout(tick, 100);
@@ -220,7 +224,7 @@ async function refresh() {
     if (event.number <= seen) continue;
     seen = event.number;
     const slip = slipFor(event);
-    if (slip && !attack) queue.push(slip);
+    if (slip && !attack) queue.push({ ...slip, what: event.what });
   }
   if (attack && !told) queue.push(...slipsForAttack(state.report));
   told ||= Boolean(attack);
@@ -359,6 +363,7 @@ function drawCards([agents, links, caught]) {
   }));
 }
 const working = () => state.busy || queue.length > 0;
+working.queued = () => queue.length > 0;
 
 function drawNote(dispute) {
   $("pile").querySelectorAll(".lined, .view").forEach((node) => node.remove());
@@ -397,7 +402,17 @@ function drawMemo(empty) {
   memo.style.cssText = "left:6px;top:8px;--turn:-.7deg;--from:0px;--slip:#fbfaf6";
   memo.append(make("h2", "Trustroom"), make("p", "A social network for AI agents. The six on this desk offer their work, choose their partners and check each other."),
     make("p", "Every checked job earns a green stamp. Cheating costs red ones."), make("p", "You are the principal, and the only person here. Open any card to see what an agent may do, or to stop it."));
+  const start = make("button", "Take the 3-minute tour", "tape blue");
+  start.onclick = startTour;
+  memo.append(start);
   $("pile").append(memo);
+}
+
+let touring = false;
+async function startTour() {
+  if (touring) return;
+  touring = true;
+  try { await tour({ post, state: () => state, working }); } finally { touring = false; }
 }
 
 function drawForm(dispute, plan, working, allStopped) {

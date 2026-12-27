@@ -21,6 +21,7 @@ FILES = {  # only these files can be downloaded
     "/": ("index.html", "text/html; charset=utf-8"),
     "/style.css": ("style.css", "text/css"),
     "/app.js": ("app.js", "text/javascript"),
+    "/tour.js": ("tour.js", "text/javascript"),
     **{f"/{name}": (name, kind) for name, kind in PICTURES.items()},
     **{f"/fonts/{name}.woff2": (f"fonts/{name}.woff2", "font/woff2") for name in FONTS},
 }

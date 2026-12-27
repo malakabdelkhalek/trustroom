@@ -37,3 +37,4 @@ Tool: Claude (planning, code, tests). Decisions by Malak.
 | Gave the agents people's names | It read like a children's story, and nobody knew who did what | Malak asked for professional names; each one now says what the agent does |
 | Wrote the auditor's note on the desk | It talked about secret tests, which an auditor cannot know | Only the network mentions them now |
 | Showed the log as it is stored ("asked for: analyse: T7", "1 students") | Only a programmer could read it | Seen in Malak's screenshots; the page now shows sentences |
+| Suggested a screen recording for the demo | Malak: it would look basic, like pictures stuck together | A guided tour was built into the site. It presses the real buttons, and the video is a film of that tour, read by a computer voice |
