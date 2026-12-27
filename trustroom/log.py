@@ -15,8 +15,8 @@ class ActivityLog:
         self.pace = 0.0  # seconds to wait after each event, so people can follow
         self._lock = threading.Lock()
 
-    def add(self, who: str, what: str, why: str, allowed: bool = True, say: str = "") -> None:
-        """`say` holds the agent's own words, when it has any."""
+    def add(self, who: str, what: str, why: str, allowed: bool = True, say: str = "", now: bool = False) -> None:
+        """`say` holds the agent's own words, when it has any. `now` skips the pause."""
         with self._lock:
             event = {
                 "number": len(self.events) + 1,
@@ -29,7 +29,8 @@ class ActivityLog:
             }
             event["hash"] = hashlib.sha256(canonical(event)).hexdigest()
             self.events.append(event)
-        time.sleep(self.pace * (0.8 + len(say) / 70))  # longer words need more time
+        if not now:
+            time.sleep(self.pace * (0.8 + len(say) / 70))  # longer words need more time
 
     def is_intact(self) -> bool:
         previous = ""

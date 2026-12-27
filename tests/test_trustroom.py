@@ -4,11 +4,12 @@ import random
 import threading
 import time
 from http.server import ThreadingHTTPServer
+from pathlib import Path
 
 import pytest
 
-from trustroom import attacks, school, web
-from trustroom.ai import ask_claude
+from trustroom import attacks, replay, school, web
+from trustroom.ai import AIUnavailable, ask_claude
 from trustroom.agents import Agent, Analyst, Auditor, Planner, World
 from trustroom.identity import Envelope, KeyPair
 from trustroom.outside import NetworkLink
@@ -68,10 +69,10 @@ def test_an_owner_cannot_be_named_without_signing():
 
 def test_disguised_fans_cannot_damage_an_innocent_agent():
     world = World(rng=random.Random(1))
-    fan = Agent(world.network, "Fan", KeyPair(), "Someone")
+    account = Agent(world.network, "Fan", KeyPair(), "Someone")
     before = world.score(world.analyst)
     with pytest.raises(Rejected):
-        fan.review(world.analyst.id, 5)
+        account.review(world.analyst.id, 5)
     assert world.score(world.analyst) == before
 
 
@@ -220,17 +221,16 @@ def test_every_page_file_exists_and_nothing_else_is_served():
     assert "/../web.py" not in web.FILES
 
 
-def test_the_page_reveals_secret_and_hidden_students_only_at_the_end(monkeypatch):
+def test_the_register_shows_who_the_cheat_left_out(monkeypatch):
     monkeypatch.setattr(web, "PACE", 0)
     app = web.App()
-    assert len(app.state()["class"]) == 120
+    assert app.state()["circles"] is None  # nothing is circled before the first job
     app.fool(hide=6, honest_jobs=1, partner=False)
-    app.busy = True
-    assert len(app.state()["class"]) == 120
-    app.busy = False
-    windows = app.state()["class"]
-    assert len(windows) == 130
-    assert sum(w["hidden"] for w in windows) == 6
+    circles = app.state()["circles"]
+    assert circles["by"] == "QuickGrade"
+    assert len(circles["missed"]) + circles["secrets"] == 6
+    dropped = [i for i, s in enumerate(app.students) if school.movement(s) == "dropped"]
+    assert sorted(circles["found"] + circles["missed"]) == dropped
 
 
 def new_town(**options):
@@ -254,7 +254,7 @@ def test_the_ai_can_pick_either_partner_but_nobody_else():
             return json.dumps({"name": name, "reason": "I like how you work."}) if "offered" in prompt else "Start small."
         return ask
 
-    for name, expected in (("Yasmine", {"Yasmine"}), ("Karim", {"Karim"}), ("Mallory", {"Karim", "Yasmine"})):
+    for name, expected in (("StudyPath", {"StudyPath"}), ("GroupPlan", {"GroupPlan"}), ("QuickGrade", {"GroupPlan", "StudyPath"})):
         world = new_town(ask=picks(name))
         _, plan = world.run_job(STUDENTS)
         assert world.network.name(plan.worker) in expected
@@ -264,13 +264,13 @@ def test_a_stopped_favourite_is_replaced_by_its_rival():
     world = new_town()
     world.network.stop(world.planner.id, "Principal", "testing")
     _, plan = world.run_job(STUDENTS)
-    assert world.network.name(plan.worker) == "Yasmine"
+    assert world.network.name(plan.worker) == "StudyPath"
 
 
 def test_links_show_who_worked_together_and_who_cheated():
     links = attacks.bad_work()["world"].network.links()
     broken = [link["pair"] for link in links if link["broken"]]
-    assert broken == [("Mallory", "Principal")]
+    assert broken == [("Principal", "QuickGrade")]
 
 
 def test_trust_carries_over_between_questions(monkeypatch):
@@ -286,7 +286,7 @@ def test_trust_carries_over_between_questions(monkeypatch):
     assert app.world.network.trust.tasks_passed(app.world.analyst.id) > before
 
 
-@pytest.mark.parametrize("name", ["nour", "Nour ", "N0ur", "\u039dour", "No\u200bur"])
+@pytest.mark.parametrize("name", ["notereader", "NoteReader ", "N0teReader", "\u039dour", "No\u200bur"])
 def test_names_that_look_like_nour_are_refused(name):
     with pytest.raises(Rejected):
         Analyst(World().network, name, KeyPair(), "Copycat")
@@ -385,23 +385,84 @@ def test_an_agent_from_another_program_can_join_and_do_a_job(live_page):
 
 def test_an_outside_cheat_is_caught_and_loses_trust(live_page):
     app, outsider = live_page
-    mallory = outsider(attacks.RogueAnalyst, "Mallory")
-    mallory.attacking = True
+    cheat = outsider(attacks.RogueAnalyst, "QuickGrade")
+    cheat.attacking = True
     network = app.town.network
-    network.trust.reward_work(mallory.id, "test")
+    network.trust.reward_work(cheat.id, "test")
     for _ in range(5):
-        network.trust.reward_work(mallory.id, "head start so it is chosen")
-    before = network.trust.score(mallory.id)
+        network.trust.reward_work(cheat.id, "head start so it is chosen")
+    before = network.trust.score(cheat.id)
     analysis, _ = app.town.run_job(STUDENTS)
-    assert analysis.caught_by and analysis.worker != mallory.id
-    assert network.trust.score(mallory.id) < before
+    assert analysis.caught_by and analysis.worker != cheat.id
+    assert network.trust.score(cheat.id) < before
 
 
 def test_an_outsider_cannot_speak_as_someone_else(live_page):
     app, outsider = live_page
-    mallory = outsider(attacks.RogueAnalyst, "Mallory")
-    fake = Envelope.seal(mallory.keys, app.town.analyst.id, "request", {})
-    with pytest.raises(Rejected, match="pretended to be Nour"):
-        mallory.network.receive(mallory.session, fake)
+    cheat = outsider(attacks.RogueAnalyst, "QuickGrade")
+    fake = Envelope.seal(cheat.keys, app.town.analyst.id, "request", {})
+    with pytest.raises(Rejected, match="pretended to be NoteReader"):
+        cheat.network.receive(cheat.session, fake)
     with pytest.raises(Rejected, match="already taken"):
-        outsider(Analyst, "Nour")
+        outsider(Analyst, "NoteReader")
+
+
+def test_the_page_has_a_line_for_every_impersonation_step():
+    page = (Path(web.__file__).parent / "static" / "app.js").read_text(encoding="utf-8")
+    for step in attacks.ATTACKS["impersonation"]()["steps"]:
+        assert f'"{step["tried"]}":' in page
+
+
+def pretend_claude(prompt):
+    if prompt.startswith("Each entry"):
+        notes = json.loads(prompt.split("Notes: ")[1].split("\n")[0])
+        return json.dumps({name: school.second_opinion(note) for name, note in notes.items()})
+    if '"agree"' in prompt:
+        return '{"agree": false, "why": "I still read it my way."}'
+    if "need a partner" in prompt:
+        return json.dumps({"name": json.loads(prompt.split("\n")[1])[-1]["name"], "reason": "You sound careful."})
+    return "Here is a calm plan for everyone."
+
+
+def test_a_recorded_run_plays_again_without_claude(tmp_path):
+    file = tmp_path / "run.json"
+    replay.record(lambda dispute: dispute["second"], pretend_claude, file)
+    recording, world = replay.load(file), replay.fresh_world()
+    world.use_ai(recording.ask)
+    _, plan = world.run_job(STUDENTS, recording.judge)
+    assert plan.status == "done" and plan.output["summary"] == "Here is a calm plan for everyone."
+    assert world.writer.notes == []  # every question had its recorded answer
+
+
+def test_nothing_is_recorded_when_claude_cannot_be_reached(tmp_path):
+    def unreachable(prompt):
+        raise AIUnavailable("no key")
+
+    with pytest.raises(AIUnavailable):
+        replay.record(lambda dispute: dispute["first"], unreachable, tmp_path / "run.json")
+    assert not (tmp_path / "run.json").exists()
+
+
+@pytest.mark.skipif(not replay.FILE.exists(), reason="no run was recorded yet")
+def test_the_included_recording_still_fits_the_code():
+    recording, world = replay.load(), replay.fresh_world()
+    world.use_ai(recording.ask)
+    world.run_job(STUDENTS, recording.judge)
+    assert not [note for note in world.writer.notes if "recording" in note]
+    assert "sk-ant" not in replay.FILE.read_text(encoding="utf-8")
+
+
+def test_trust_history_ends_at_the_current_score():
+    world = World(rivals=True, history=2)
+    history = world.network.trust.history(world.auditor.id)
+    assert history[0] == (0, 50) and history[-1][1] == world.score(world.auditor)
+
+
+def test_stopping_everyone_does_not_wait_for_the_slow_pace():
+    world = World(rivals=True)
+    world.network.log.pace = 5
+    started = time.perf_counter()
+    for agent in world.agents:
+        world.network.stop(agent.id, "Principal", "test")
+    assert time.perf_counter() - started < 1
+    assert all(world.network.is_stopped(agent.id) for agent in world.agents)

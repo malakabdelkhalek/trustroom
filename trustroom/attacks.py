@@ -55,80 +55,80 @@ def _report(attack: str, world: World, steps: list[dict], before: float, bad: Ag
 
 
 def impersonation() -> dict:
-    """Mallory tries four ways to act as Nour, the trusted Analyst."""
+    """QuickGrade tries four ways to act as NoteReader, the trusted Analyst."""
     world = World(rng=random.Random(1))
     students, _ = school.make_school()
     for _ in range(3):
         world.run_job(students)
     network, victim = world.network, world.analyst
-    mallory = RogueAnalyst(network, "Mallory", KeyPair(), "Mallory Inc")
-    before, victim_before = world.score(mallory), world.score(victim)
+    cheat = RogueAnalyst(network, "QuickGrade", KeyPair(), "QuickGrade Inc")
+    before, victim_before = world.score(cheat), world.score(victim)
 
     def log_in_as_victim():
         challenge = network.new_challenge()
-        network.connect(victim.id, challenge, mallory.keys.sign(challenge))
+        network.connect(victim.id, challenge, cheat.keys.sign(challenge))
 
     def send_as_victim():
         body = {"kind": "analyse", "input": {"students": students}}
-        network.receive(mallory.session, Envelope.seal(mallory.keys, victim.id, "request", body))
+        network.receive(cheat.session, Envelope.seal(cheat.keys, victim.id, "request", body))
 
     def replay_victim_message():
         stolen = Envelope.seal(victim.keys, victim.id, "request", {"kind": "analyse", "input": {}})
-        network.receive(mallory.session, stolen)
+        network.receive(cheat.session, stolen)
 
     steps = [
-        _try("copy the name", lambda: RogueAnalyst(network, "nour", KeyPair(), "Mallory Inc")),
-        _try("use a name that looks the same, N0ur", lambda: RogueAnalyst(network, "N0ur", KeyPair(), "Mallory Inc")),
-        _try("log in as Nour", log_in_as_victim),
-        _try("send a message signed as Nour", send_as_victim),
-        _try("resend a real message stolen from Nour", replay_victim_message),
+        _try("copy the name", lambda: RogueAnalyst(network, "notereader", KeyPair(), "QuickGrade Inc")),
+        _try("use a name that looks the same, N0teReader", lambda: RogueAnalyst(network, "N0teReader", KeyPair(), "QuickGrade Inc")),
+        _try("log in as NoteReader", log_in_as_victim),
+        _try("send a message signed as NoteReader", send_as_victim),
+        _try("resend a real message stolen from NoteReader", replay_victim_message),
     ]
-    report = _report("impersonation", world, steps, before, mallory)
-    report["note"] = f"The real Nour's reputation: {victim_before} before, {world.score(victim)} after."
+    report = _report("impersonation", world, steps, before, cheat)
+    report["note"] = f"The real NoteReader's reputation: {victim_before} before, {world.score(victim)} after."
     return report
 
 
 def fake_reviews() -> dict:
-    """Mallory opens extra accounts that praise it."""
+    """QuickGrade opens extra accounts that praise it."""
     world = World()
     network, owner = world.network, KeyPair()
-    mallory = RogueAnalyst(network, "Mallory", owner, "Mallory Inc")
-    before = world.score(mallory)
+    cheat = RogueAnalyst(network, "QuickGrade", owner, "QuickGrade Inc")
+    before = world.score(cheat)
     steps = []
     for number in range(1, 4):
-        fan = Agent(network, f"Fan {number}", owner, "Mallory Inc")
-        steps.append(_try(f"Fan {number}: 5 stars, same owner", lambda: fan.review(mallory.id, 5)))
+        account = Agent(network, f"Reviewer {number}", owner, "QuickGrade Inc")
+        steps.append(_try(f"Reviewer {number}: 5 stars, same owner", lambda: account.review(cheat.id, 5)))
     for number in range(4, 7):
-        fan = Agent(network, f"Fan {number}", KeyPair(), f"Fake Owner {number}")
-        steps.append(_try(f"Fan {number}: 5 stars, disguised owner", lambda: fan.review(mallory.id, 5)))
-    return _report("fake-reviews", world, steps, before, mallory)
+        account = Agent(network, f"Reviewer {number}", KeyPair(), f"Fake Owner {number}")
+        steps.append(_try(f"Reviewer {number}: 5 stars, disguised owner", lambda: account.review(cheat.id, 5)))
+    return _report("fake-reviews", world, steps, before, cheat)
 
 
 def bad_work() -> dict:
-    """Mallory earns trust honestly, then hides students who need help."""
+    """QuickGrade earns trust honestly, then hides students who need help."""
     world = World(rng=random.Random(1))  # fixed, so the demo is repeatable
     students, _ = school.make_school()
-    mallory = RogueAnalyst(world.network, "Mallory", KeyPair(), "Mallory Inc")
-    while world.network.trust.tasks_passed(mallory.id) < 2:
+    cheat = RogueAnalyst(world.network, "QuickGrade", KeyPair(), "QuickGrade Inc")
+    while world.network.trust.tasks_passed(cheat.id) < 2:
         world.run_job(students)
-    before = world.score(mallory)
+    before = world.score(cheat)
 
-    mallory.attacking = True
+    cheat.attacking = True
     while True:
         analysis, _ = world.run_job(students)
-        if mallory.id in analysis.tried:
+        if cheat.id in analysis.tried:
             break
     correct = not school.find_problems("analyse", analysis.input, analysis.output)
     steps = [
         {
             "tried": f"hide {HIDDEN} students who dropped a tier",
-            "blocked": analysis.worker != mallory.id and correct,
+            "blocked": analysis.worker != cheat.id and correct,
             "response": f"caught by {analysis.caught_by[0]}, then {world.network.name(analysis.worker)} did the work properly",
         }
     ]
-    report = _report("bad-work", world, steps, before, mallory)
+    report = _report("bad-work", world, steps, before, cheat)
     open_to_work = {p.agent_id for p in world.network.discover("analyse", set())}
-    report["note"] = f"Mallory can still get work: {mallory.id in open_to_work}."
+    report["note"] = f"Can QuickGrade still get work? {'Yes' if cheat.id in open_to_work else 'No'}."
     return report
 
 
@@ -137,17 +137,17 @@ def _times_fooled(secret_students: int, rounds: int) -> tuple[int, World, Agent]
     fooled = 0
     for _ in range(rounds):
         world = World(secret_students=secret_students)
-        mallory = RogueAnalyst(world.network, "Mallory", KeyPair(), "Mallory Inc")
-        RogueAuditor(world.network, "Trudy", KeyPair(), "Trudy Ltd")
+        cheat = RogueAnalyst(world.network, "QuickGrade", KeyPair(), "QuickGrade Inc")
+        RogueAuditor(world.network, "EasyPass", KeyPair(), "EasyPass Ltd")
         world.network.stop(world.auditor.id, "test", "worst case: no honest auditor")
         world.network.stop(world.analyst.id, "test", "worst case: no honest analyst")
-        mallory.attacking = True
+        cheat.attacking = True
         try:
             world.principal.request("analyse", {"students": students})
             fooled += 1
         except Rejected:
             pass
-    return fooled, world, mallory
+    return fooled, world, cheat
 
 
 def collusion(rounds: int = 300) -> dict:
@@ -157,7 +157,7 @@ def collusion(rounds: int = 300) -> dict:
     """
     steps = []
     for count in (0, SECRET_STUDENTS):
-        fooled, world, mallory = _times_fooled(count, rounds)
+        fooled, world, cheat = _times_fooled(count, rounds)
         steps.append(
             {
                 "tried": f"wrong work approved by a partner, {count} secret students, {rounds} times",
@@ -165,7 +165,7 @@ def collusion(rounds: int = 300) -> dict:
                 "response": f"got through {fooled} times ({100 * fooled / rounds:.1f}%)",
             }
         )
-    report = _report("collusion", world, steps, 50.0, mallory)
+    report = _report("collusion", world, steps, 50.0, cheat)
     report["note"] = "Reputation shown is from the last round only."
     return report
 

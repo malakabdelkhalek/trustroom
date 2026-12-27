@@ -70,5 +70,5 @@ def is_plain_name(name: str) -> bool:
 
 
 def name_shape(name: str) -> str:
-    """What a name looks like at a glance, so N0ur and nour count as the same."""
+    """What a name looks like at a glance, so N0teReader and NoteReader count as the same."""
     return re.sub(r"[ _-]", "", name.casefold()).translate(_LOOKALIKES)

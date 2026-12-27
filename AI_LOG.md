@@ -21,8 +21,19 @@ Tool: Claude (planning, code, tests). Decisions by Malak.
 | Built one agent per role | Choosing the best of one is not discovery | Malak felt we were not answering the challenge; now two agents compete and one picks |
 | Wrote a template saying "a five-question check" | Our own checker rejected "five" as an invented number | Text corrected; the checker worked |
 | Wrote the characters' lines | Too generic | Agents now quote a real note and give their reasons |
-| Said the three attacks were blocked | A strict review found close variations that worked: `Nour ` with a space, `N0ur`, and swapping a third of the needs (60% accepted) | Look-alike names refused; a second reader and a stricter test cut that to 9.8% |
+| Said the three attacks were blocked | A strict review found close variations that worked: `NoteReader ` with a space, `N0teReader`, and swapping a third of the needs (60% accepted) | Look-alike names refused; a second reader and a stricter test cut that to 9.8% |
 | Sent all data to every agent | The Planner received private notes it did not need | The network now removes them |
 | Wrote the outside-agent client | It froze: an agent asking for a partner could not answer "which one?" | A test caught it; each call now runs on its own |
 | Measured how many wrong needs reach the plan | It counted good corrections as mistakes | Compared with the true needs instead |
 | Claude wrote the January plan | Malak's live test showed "the group" for a single student, "this week" for January, and four versions of "meet and ask" | The request now says how many students there are and asks for one real activity |
+| Added the look-alike name `N0teReader` to the impersonation attack | The page had no line for that step, so the button froze and showed no report. The 48 tests did not open the page | Found by filming every button; fixed, with a new test |
+| Built the page around the school | It hid the social network: profiles, connections and reputation needed clicks to find | Malak felt it was not a winning project; a network view with a map, a feed and profile cards was added |
+| Planned to show a run with Claude as a video | A video proves nothing about the code | Only Claude's answers are recorded; the network runs for real around them. A test found one random choice that broke the replay |
+| Made that network view with boxes and cards | Malak: "a basic UI done by AI" | Rebuilt as a courtyard you can turn, rendered in Blender from 48 angles |
+| Showed the reason an agent was caught | It printed raw Python data to the visitor | Seen in a screenshot; now a plain sentence |
+| Slowed the log down so people can follow the agents | "Stop everyone" became slow too, and stopped them one by one | Seen while testing the live version; stopping no longer waits, with a test |
+| Built the live version | A server would mix up visitors | The same Python code now runs inside each visitor's browser |
+| Built the school and the courtyard, with glowing lights and slogans | Malak: it looked like every site made with AI | Four new directions were drawn; she chose a principal's desk, with real paper, stamps and handwriting |
+| Gave the agents people's names | It read like a children's story, and nobody knew who did what | Malak asked for professional names; each one now says what the agent does |
+| Wrote the auditor's note on the desk | It talked about secret tests, which an auditor cannot know | Only the network mentions them now |
+| Showed the log as it is stored ("asked for: analyse: T7", "1 students") | Only a programmer could read it | Seen in Malak's screenshots; the page now shows sentences |

@@ -6,7 +6,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import school
+from . import replay, school
 from .agents import World
 from .ai import ask_claude
 from .attacks import ATTACKS, RogueAnalyst, RogueAuditor
@@ -15,16 +15,14 @@ from .network import MIN_TRUST, SECRET_STUDENTS, Rejected, Task
 from .outside import Door
 
 STATIC = Path(__file__).with_name("static")
-PICTURES = ("school-lit", "school-dark", "principal", "analyst", "planner", "auditor", "mallory", "trudy", "fan", "sami", "yasmine", "lina")
+FONTS = ("arimo", "arimo-bold", "typed", "notereader", "markscan", "groupplan", "studypath", "markaudit", "secondcheck", "quickgrade", "teacher", "principal")
+PICTURES = {"desk.jpg": "image/jpeg", "light.jpg": "image/jpeg", "tea.webp": "image/webp", "pens.webp": "image/webp", "stamp.webp": "image/webp"}
 FILES = {  # only these files can be downloaded
     "/": ("index.html", "text/html; charset=utf-8"),
     "/style.css": ("style.css", "text/css"),
     "/app.js": ("app.js", "text/javascript"),
-    "/scene.js": ("scene.js", "text/javascript"),
-    "/windows.json": ("windows.json", "application/json"),
-    "/display.woff2": ("display.woff2", "font/woff2"),
-    "/text.woff2": ("text.woff2", "font/woff2"),
-    **{f"/{name}.webp": (f"{name}.webp", "image/webp") for name in PICTURES},
+    **{f"/{name}": (name, kind) for name, kind in PICTURES.items()},
+    **{f"/fonts/{name}.woff2": (f"fonts/{name}.woff2", "font/woff2") for name in FONTS},
 }
 MAX_MESSAGE = 200_000  # bytes
 PACE = 1.7  # seconds between events, so people can follow and press Stop
@@ -48,9 +46,10 @@ class App:
         self.first_event = len(self.world.network.log.events)  # older ones are not shown
         self.analysis: Task | None = None
         self.plan: Task | None = None
-        self.mallory: RogueAnalyst | None = None
+        self.cheat: RogueAnalyst | None = None
         self.report: dict | None = None
         self.message = ""
+        self.recorded = ""  # the date, if Claude's answers come from a recording
         self.dispute: dict | None = None  # waiting for the principal
         self._choice = ""
 
@@ -82,6 +81,21 @@ class App:
         finally:
             self.world.network.log.pace = 0
 
+    def replay(self) -> None:
+        """A real run where only Claude's answers come from a recording."""
+        recording = replay.load()
+        if recording is None:
+            raise Rejected("there is no recorded run yet")
+        world = replay.fresh_world()
+        world.use_ai(recording.ask)
+        self.first_event = len(world.network.log.events)
+        self.world, self.recorded = world, recording.date
+        world.network.log.pace = PACE
+        try:
+            self._do_job(recording.judge)
+        finally:
+            world.network.log.pace = 0
+
     def attack(self, name: str) -> None:
         report = ATTACKS[name]()
         self.world = report.pop("world")
@@ -90,41 +104,41 @@ class App:
         self.report = report
 
     def fool(self, hide: int, honest_jobs: int, partner: bool) -> None:
-        """The visitor designs Mallory and sees if the network catches it."""
+        """The visitor designs QuickGrade and sees if the network catches it."""
         world = self.world = World()
         network = world.network
-        mallory = RogueAnalyst(network, "Mallory", KeyPair(), "You")
-        mallory.hide = hide
+        cheat = RogueAnalyst(network, "QuickGrade", KeyPair(), "You")
+        cheat.hide = hide
         self.first_event = sys.maxsize  # the honest jobs before the game are not shown
         network.secret_students = 0  # the honest jobs before the game need no test
-        while network.trust.tasks_passed(mallory.id) < honest_jobs:
+        while network.trust.tasks_passed(cheat.id) < honest_jobs:
             world.run_job(self.students)
         # Move forward to the turn where the network tries a newcomer.
         while not network.trial_is_next("analyse"):
             world.run_job(self.students)
         if partner:
-            RogueAuditor(network, "Trudy", KeyPair(), "Your friend")
+            RogueAuditor(network, "EasyPass", KeyPair(), "Your friend")
             network.stop(world.auditor.id, "Principal", "the honest Auditor is away today")
 
         network.secret_students = SECRET_STUDENTS
-        before = world.score(mallory)
+        before = world.score(cheat)
         self.first_event = len(network.log.events)
-        self.mallory, mallory.attacking = mallory, True
+        self.cheat, cheat.attacking = cheat, True
         network.log.pace = PACE
         try:
             self._do_job()
         finally:
             task = self.analysis
-            fooled = bool(task and task.status == "done" and task.worker == mallory.id)
-            secrets = len(mallory.hidden & task.mixed.answers.keys()) if task else 0
+            fooled = bool(task and task.status == "done" and task.worker == cheat.id)
+            secrets = len(cheat.hidden & task.mixed.answers.keys()) if task else 0
             self.report = {
                 "attack": "game",
                 "blocked": not fooled,
                 "caught_by": task.caught_by[0] if task and task.caught_by else "",
-                "hidden": len(mallory.hidden),
+                "hidden": len(cheat.hidden),
                 "secrets": secrets,
                 "reputation_before": before,
-                "reputation_after": world.score(mallory),
+                "reputation_after": world.score(cheat),
             }
 
     def _ask_principal(self, seen: dict):
@@ -187,15 +201,20 @@ class App:
             "run": self.run,
             "busy": self.busy,
             "ai_ready": bool(os.environ.get("ANTHROPIC_API_KEY")),
+            "can_replay": replay.FILE.exists(),
+            "recorded": self.recorded,
             "message": self.message,
             "dispute": self.dispute,
             "events": network.log.events[self.first_event :],
+            "past": network.log.events[max(0, self.first_event - 240) : self.first_event] if self.first_event < sys.maxsize else [],
             "log_intact": network.log.is_intact(),
             "agents": [self._agent(p) for p in list(network.profiles.values()) if p.skills],
+            "histories": {p.name: network.trust.history(p.agent_id) for p in list(network.profiles.values())},
             "links": network.links(),
             "earlier": self.first_event if self.first_event < sys.maxsize else 0,
             "facts": school.analysis_facts(self.students),
-            "class": self._class(),
+            "marks": [[s["september"], s["december"]] for s in self.students],
+            "circles": self._circles(),
             "plan": self._plan(),
             "report": self.report,
             "notes": self.world.writer.notes,
@@ -212,6 +231,7 @@ class App:
             "score": trust.score(profile.agent_id),
             "may_practise": trust.score(profile.agent_id) < MIN_TRUST and not trust.has_cheated(profile.agent_id),
             "jobs": trust.tasks_passed(profile.agent_id),
+            "bad": round(-sum(e.points for e in list(trust.entries) if e.agent_id == profile.agent_id and e.points < 0)),
             "reasons": [
                 {"points": e.points, "reason": e.reason}
                 for e in list(trust.entries)
@@ -220,20 +240,31 @@ class App:
             "stopped": self.world.network.is_stopped(profile.agent_id),
         }
 
-    def _class(self) -> list[dict]:
-        """One window per student. The secret ones are only added at the end."""
-        view = [{"move": school.movement(s), "secret": False, "hidden": False} for s in self.students]
-        game = self.report is None or self.report["attack"] == "game"
-        if self.busy or not game or self.analysis is None or self.analysis.mixed is None:
-            return view
-        mixed = self.analysis.mixed
-        hidden = self.mallory.hidden if self.mallory else frozenset()
-        hidden_names = {mixed.real_names.get(name) for name in hidden}
-        for student, window in zip(self.students, view):
-            window["hidden"] = student["id"] in hidden_names
-        return view + [
-            {"move": "dropped", "secret": True, "hidden": name in hidden} for name in mixed.answers
-        ]
+    def _circles(self) -> dict | None:
+        """Which marks the last Analyst circled in the register, and which it left out."""
+        network = self.world.network
+        tasks = [t for t in list(network.tasks.values()) if t.kind == "analyse" and t.mixed]
+        order = {student["id"]: place for place, student in enumerate(self.students)}
+        dropped = {s["id"] for s in school.dropped_students(self.students)}
+        secrets = 0
+        for agent_id in list(network.profiles):
+            hidden = getattr(network.agent(agent_id), "hidden", None)
+            task = next((t for t in reversed(tasks) if agent_id in t.tried), None)
+            if hidden and task and (self.busy or self.report):
+                missed = {task.mixed.real_names[name] for name in hidden if name in task.mixed.real_names}
+                secrets = len(hidden) - len(missed)
+                break
+        else:
+            if self.first_event >= len(network.log.events) or not tasks or tasks[-1].output is None:
+                return None
+            agent_id = tasks[-1].worker
+            missed = dropped - tasks[-1].mixed.without_secrets(tasks[-1].output["needs"]).keys()
+        return {
+            "by": network.name(agent_id),
+            "secrets": secrets,
+            "found": sorted(order[name] for name in dropped - missed),
+            "missed": sorted(order[name] for name in missed),
+        }
 
     def _plan(self) -> dict | None:
         if self.plan is None or self.plan.output is None:
@@ -247,6 +278,8 @@ APP = App()
 def handle(path: str, body: dict) -> None:
     if path == "/api/ask":
         APP.start(APP.ask, body.get("ai") is True)
+    elif path == "/api/replay":
+        APP.start(APP.replay)
     elif path == "/api/attack" and body.get("name") in ATTACKS:
         APP.start(APP.attack, body["name"])
     elif path == "/api/fool":

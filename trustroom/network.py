@@ -61,7 +61,7 @@ class Task:
 class Network:
     def __init__(self, rng: random.Random | None = None, secret_students: int = SECRET_STUDENTS):
         self.log = ActivityLog()
-        self.trust = TrustLedger()
+        self.trust = TrustLedger(clock=lambda: len(self.log.events))
         self.profiles: dict[str, Profile] = {}
         self.tasks: dict[str, Task] = {}
         self._agents: dict[str, object] = {}
@@ -242,7 +242,7 @@ class Network:
         problems = task.verdict["problems"]
         if problems:
             self.trust.reward_work(auditor, f"found mistakes in {task.task_id}")
-            return self._reject_work(task, "the Auditor", f"{len(problems)} mistakes, first: {problems[0]}")
+            return self._reject_work(task, "the Auditor", self._in_words(problems))
 
         doubts = self._fair_doubts(task, auditor)
         missing, misread = [], []
@@ -421,11 +421,11 @@ class Network:
 
     def stop(self, agent_id: str, person: str, reason: str) -> None:
         self._stopped.add(agent_id)
-        self.log.add(person, f"stopped {self.name(agent_id)}", reason)
+        self.log.add(person, f"stopped {self.name(agent_id)}", reason, now=True)
 
     def resume(self, agent_id: str, person: str, reason: str) -> None:
         self._stopped.discard(agent_id)
-        self.log.add(person, f"resumed {self.name(agent_id)}", reason)
+        self.log.add(person, f"resumed {self.name(agent_id)}", reason, now=True)
 
     def decide(self, task_id: str, person: str, approve: bool, reason: str) -> None:
         """Nothing is used in the school until a person approves the plan."""
@@ -443,6 +443,14 @@ class Network:
 
     def agent(self, agent_id: str):
         return self._agents[agent_id]
+
+    @staticmethod
+    def _in_words(problems: list) -> str:
+        first = problems[0] if isinstance(problems[0], dict) else {}
+        example = ""
+        if "student" in first:
+            example = f". Student {first['student']}: it said {first.get('claimed')}, the marks say {first.get('expected')}"
+        return f"{len(problems)} {'mistake' if len(problems) == 1 else 'mistakes'}{example}"[:200]
 
     @staticmethod
     def _words(body: dict) -> str:

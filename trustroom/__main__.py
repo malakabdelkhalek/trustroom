@@ -1,10 +1,10 @@
-"""Command line: python -m trustroom demo | attack NAME | web | join NAME"""
+"""Command line: python -m trustroom demo | attack NAME | web | join NAME | record"""
 import argparse
 import time
 
-from . import school
+from . import replay, school
 from .agents import Analyst, Auditor, Planner, World
-from .ai import Writer, ask_claude
+from .ai import AIUnavailable, Writer, ask_claude
 from .attacks import ATTACKS, RogueAnalyst, RogueAuditor
 from .identity import KeyPair
 from .network import Rejected
@@ -56,6 +56,31 @@ def attack(name: str) -> None:
         print(f"  Note: {report['note']}")
 
 
+def record() -> None:
+    """Save one real run with Claude, so the page can show it without a key."""
+
+    def choose(dispute: dict) -> str:
+        options = {"1": dispute["first"], "2": dispute["second"]}
+        print(f'\nThe agents disagree. A teacher wrote: "{dispute["note"]}"')
+        answer = ""
+        while answer not in options:
+            answer = input(f"What does this student need?  1 = {options['1']}   2 = {options['2']}  > ").strip()
+        return options[answer]
+
+    print("Claude is working. This takes a minute or two.")
+    try:
+        world = replay.record(choose)
+    except AIUnavailable as error:
+        print(f"Nothing was saved: {error}.")
+        return
+    for event in world.network.log.events[-60:]:
+        if event["say"]:
+            print(f"  {event['who']}: {event['say']}")
+    for note in world.writer.notes:
+        print(f"  Note: {note}")
+    print(f"\nSaved to {replay.FILE}. It holds questions and answers, never your key.")
+
+
 ROLES = {
     "analyst": Analyst,
     "planner": Planner,
@@ -97,9 +122,12 @@ def main() -> None:
     join_parser.add_argument("--owner", default="Visitor")
     join_parser.add_argument("--url", default="http://localhost:8000")
     join_parser.add_argument("--ai", action="store_true", help="let Claude do the reading and writing")
+    commands.add_parser("record", help="save one run with Claude for people without a key")
     args = parser.parse_args()
     if args.command == "demo":
         demo(args.ai)
+    elif args.command == "record":
+        record()
     elif args.command == "join":
         join(args.name, args.role, args.owner, args.url, args.ai)
     elif args.command == "web":

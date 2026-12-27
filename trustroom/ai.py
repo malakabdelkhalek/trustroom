@@ -98,7 +98,7 @@ class Writer:
     def pick(self, job: str, offers: list[dict]) -> tuple[str, str]:
         """Choose one offer. Return (name, reason). The network checks the name again."""
         best = max(offers, key=lambda offer: (offer["trust"], offer["checked_jobs"]))
-        plain = f"{best['name']}, please. Trust {best['trust']}, and {best['checked_jobs']} jobs already checked."
+        plain = f"{best['name']}, please. Trust {best['trust']}, and {best['checked_jobs']} {'job' if best['checked_jobs'] == 1 else 'jobs'} already checked."
         if self._ask is None:
             return best["name"], plain
         prompt = (

@@ -1,5 +1,4 @@
 """The agents, and the team job they do together."""
-import random
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 
@@ -40,10 +39,10 @@ class Agent:
 
 # What a note can really mean, for when no AI model is connected.
 READINGS = {
-    "attendance": "That's not a bad mark. That's an empty chair.",
-    "reading": "The lesson isn't the problem. The page is.",
-    "maths": "The basics slipped, so everything on top of them fell.",
-    "confidence": "That student knows more than the mark says.",
+    "attendance": "The marks fell because this student is often away.",
+    "reading": "This student struggles with the text, not the subject.",
+    "maths": "Some basics are missing, so harder tasks go wrong.",
+    "confidence": "This student knows more than the mark shows.",
 }
 
 
@@ -84,7 +83,7 @@ class Analyst(Agent):
         """Show the principal one real note, and what it means."""
         if not dropped:
             return "Nobody dropped a tier."
-        student = random.choice(dropped)
+        student = dropped[0]  # the network shuffles the class, so this one is random
         meaning, _ = self.writer.write(
             f'A teacher wrote about a student: "{student["note"]}" The student\'s main need is '
             f"{needs[student['id']]}. Say to the principal, in one short and warm sentence, what this "
@@ -206,15 +205,15 @@ class World:
     def __init__(self, ask=None, rivals: bool = False, history: int = 0, **network_options):
         self.network = network = Network(**network_options)
         self.principal = Principal(network, "Principal", KeyPair(), "Demo School")
-        self.analyst = Analyst(network, "Nour", KeyPair(), "Insight Lab")
-        self.planner = Planner(network, "Karim", KeyPair(), "Support Co")
-        self.auditor = Auditor(network, "Idris", KeyPair(), "Check Bureau")
+        self.analyst = Analyst(network, "NoteReader", KeyPair(), "Insight Lab")
+        self.planner = Planner(network, "GroupPlan", KeyPair(), "Support Co")
+        self.auditor = Auditor(network, "MarkAudit", KeyPair(), "Check Bureau")
         self.agents = [self.analyst, self.planner, self.auditor]
         if rivals:
             self.agents += [
-                Analyst(network, "Sami", KeyPair(), "Data Souk"),
-                Planner(network, "Yasmine", KeyPair(), "Next Step"),
-                Auditor(network, "Lina", KeyPair(), "Second Look"),
+                Analyst(network, "MarkScan", KeyPair(), "Data Souk"),
+                Planner(network, "StudyPath", KeyPair(), "Next Step"),
+                Auditor(network, "SecondCheck", KeyPair(), "Second Look"),
             ]
         secret_students, network.secret_students = network.secret_students, 0
         for number in range(history):
