@@ -1,8 +1,8 @@
 # AI log
 
-I worked with Claude. It wrote most of the code, the tests, the desk design and the demo
-film with its computer voice. I chose the problem, the direction and the design, ran it on
-my own laptop, and rejected what wasn't good enough.
+I led this project and used Claude to write the code, the tests, the desk design and the demo
+film with its computer voice. I set the direction, tested the results on my own laptop, and
+sent back what wasn't good enough.
 
 ## What AI got wrong, and how it was caught
 
