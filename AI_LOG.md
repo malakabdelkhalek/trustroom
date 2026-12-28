@@ -1,8 +1,8 @@
 # AI log
 
-I led this project and used Claude to write the code, the tests, the desk design and the demo
-film with its computer voice. I set the direction, tested the results on my own laptop, and
-sent back what wasn't good enough.
+I led this project and built the code together with Claude. I set the direction, tested it on
+my own laptop, and sent back what wasn't good enough. Claude wrote code from that, and helped
+with the tests, the desk design and the demo video. The voice in the video is mine.
 
 ## What AI got wrong, and how it was caught
 
