@@ -2,7 +2,7 @@
 
 I led this project and built the code together with Claude. I set the direction, tested it on
 my own laptop, and sent back what wasn't good enough. Claude wrote code from that, and helped
-with the tests, the desk design and the demo video. The voice in the video is mine.
+with the tests, the desk design and the demo video. I wrote and recorded its script.
 
 ## What AI got wrong, and how it was caught
 
